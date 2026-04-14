@@ -1,0 +1,19 @@
+{
+  "execution_mode": "eval",
+  "tasks": [
+    "/Users/arg/Desktop/PUBLIC/inspect_ai/tests/test_helpers/tasks.py@minimal_task"
+  ],
+  "task_args": {},
+  "solver": null,
+  "solver_args": {},
+  "model": "mockllm/model",
+  "model_base_url": null,
+  "model_args": {},
+  "model_roles": {},
+  "sandbox": null,
+  "tags": [],
+  "metadata": {},
+  "eval_options": {},
+  "generate_config": {},
+  "eval_set_options": {}
+}

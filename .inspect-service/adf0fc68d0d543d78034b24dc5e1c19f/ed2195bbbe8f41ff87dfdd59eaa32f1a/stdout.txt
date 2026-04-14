@@ -1,0 +1,16 @@
+╭──────────────────────────────────────────────────────────────────────────────╮
+│theory_of_mind (100 samples): openai/gpt-4o                                   │
+╰──────────────────────────────────────────────────────────────────────────────╯
+dataset: theory_of_mind                                                         
+                                                                                
+total time:      0:01:03                                                        
+openai/gpt-4o    120,203 tokens [I: 63,795, CW: 0, CR: 0, O: 56,408, R: 0]      
+                                                                                
+model_graded_fact                                                               
+accuracy           0.860                                                        
+stderr             0.035                                                        
+                                                                                
+Log:                                                                            
+.inspect-logs/2026-04-14T03-54-22-00-00_theory-of-mind_UU7h36NotVyEWrsnQdJse6.ev
+al                                                                              
+                                                                                

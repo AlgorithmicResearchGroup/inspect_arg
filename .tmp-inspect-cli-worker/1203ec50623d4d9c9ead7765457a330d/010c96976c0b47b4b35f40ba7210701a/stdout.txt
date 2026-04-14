@@ -1,0 +1,16 @@
+╭──────────────────────────────────────────────────────────────────────────────╮
+│minimal (1 sample): mockllm/model                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+dataset: (samples)                                                              
+                                                                                
+total time:                   0:00:00                                           
+mockllm/model                 40 tokens [I: 7, O: 33]                           
+                                                                                
+includes                                                                        
+accuracy  0.000                                                                 
+stderr    0.000                                                                 
+                                                                                
+Log:                                                                            
+.tmp-inspect-cli-worker/1203ec50623d4d9c9ead7765457a330d/010c96976c0b47b4b35f40b
+a7210701a/logs/2026-04-13T23-57-01-00-00_minimal_FseRAHGvcNfGnaBcfP8DH8.eval    
+                                                                                
