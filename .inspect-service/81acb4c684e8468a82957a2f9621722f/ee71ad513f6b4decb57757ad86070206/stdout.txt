@@ -1,5 +1,0 @@
-
-ERROR: OpenAI API requires at least version 2.26.0 of package openai (you have version 2.8.1 installed).
-
-Upgrade with: pip install --upgrade openai
-

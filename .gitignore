@@ -88,6 +88,7 @@ ipython_config.py
 
 # VSCode
 # Ignore developer specific files.
+.vscode/
 .vscode/bookmarks.json
 *.code-workspace
 
@@ -186,3 +187,10 @@ node_modules/
 
 # Claude Code
 **/.claude/settings.local.json
+
+# Inspect ARG runtime artifacts
+.inspect-/
+.inspect-logs/
+.inspect-service/
+.tmp-inspect-cli-worker/
+.tmp-inspect-service-worker/
