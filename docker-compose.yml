@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: inspect_service_dev
+      POSTGRES_USER: inspect
+      POSTGRES_PASSWORD: inspect
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inspect -d inspect_service_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      INSPECT_SERVER_URL: http://api:8010
+      INSPECT_SERVICE_DATABASE_URL: postgresql://inspect:inspect@postgres:5432/inspect_service_dev
+      INSPECT_LOG_DIR: /app/.inspect-logs
+      INSPECT_SERVICE_WORK_ROOT: /app/.inspect-service
+    command: ["inspect", "run", "api", "--host", "0.0.0.0", "--port", "8010"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "8010:8010"
+    volumes:
+      - inspect_logs:/app/.inspect-logs
+      - inspect_service:/app/.inspect-service
+
+  worker:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      INSPECT_SERVER_URL: http://api:8010
+      INSPECT_SERVICE_DATABASE_URL: postgresql://inspect:inspect@postgres:5432/inspect_service_dev
+      INSPECT_LOG_DIR: /app/.inspect-logs
+      INSPECT_SERVICE_WORK_ROOT: /app/.inspect-service
+    command: ["inspect", "run", "worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - inspect_logs:/app/.inspect-logs
+      - inspect_service:/app/.inspect-service
+
+  view:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      INSPECT_LOG_DIR: /app/.inspect-logs
+    command: ["inspect", "view", "--host", "0.0.0.0", "--port", "7575"]
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "7575:7575"
+    volumes:
+      - inspect_logs:/app/.inspect-logs
+
+volumes:
+  postgres_data:
+  inspect_logs:
+  inspect_service:

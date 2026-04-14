@@ -63,6 +63,46 @@ inspect eval examples/hello_world.py@hello_world
 inspect view
 ```
 
+### Docker Compose
+
+If you want Postgres, the API, the worker pool, and the existing Inspect UI to come up together, use Docker Compose:
+
+```bash
+make docker-up
+```
+
+Or directly:
+
+```bash
+docker compose up -d --build
+```
+
+That starts:
+
+- `postgres` on `localhost:5432`
+- `inspect run api` on `localhost:8010`
+- `inspect run worker` using `INSPECT_SERVICE_WORKER_COUNT`
+- `inspect view` on `localhost:7575`
+
+Then submit runs from the host:
+
+```bash
+inspect eval examples/hello_world.py@hello_world
+inspect eval examples/theory_of_mind.py@theory_of_mind
+```
+
+Or from inside the API container:
+
+```bash
+docker compose exec api inspect eval examples/hello_world.py@hello_world
+```
+
+Stop the stack with:
+
+```bash
+make docker-down
+```
+
 ### Remote Workers
 
 This repo also includes a minimal control plane for queueing runs in Postgres and executing them with one or more workers. The important part is that the human interface stays close to normal Inspect:
@@ -132,6 +172,7 @@ inspect run cancel <run-id>
 Notes:
 
 - `inspect view` reads from `INSPECT_LOG_DIR`, so workers that should appear in one UI need to share that log location.
+- `docker compose up --build` uses the same control-plane workflow, but starts Postgres, the API, workers, and the viewer together.
 - On one machine, a local directory like `./.inspect-logs` is enough.
 - On multiple machines, point `INSPECT_LOG_DIR` at shared storage.
 - `INSPECT_SERVICE_WORKER_COUNT` controls how many local worker processes the pool starts.
