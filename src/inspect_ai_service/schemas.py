@@ -54,6 +54,10 @@ class RunCreateRequest(BaseModel):
 
     project: str = Field(default="default")
     display_name: str | None = None
+    owner: str | None = None
+    submitted_by: str | None = None
+    created_from: str | None = None
+    tags: list[str] = Field(default_factory=list)
     queue_name: str = Field(default="default")
     priority: int = Field(default=0)
     idempotency_key: str | None = None
@@ -92,6 +96,10 @@ class RunRecord(BaseModel):
     priority: int
     status: RunStatus
     display_name: str | None = None
+    owner: str | None = None
+    submitted_by: str | None = None
+    created_from: str | None = None
+    tags: list[str] = Field(default_factory=list)
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
     )

@@ -4,13 +4,13 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import click
 from pydantic_core import to_jsonable_python
 
 from inspect_ai_service.api import create_app
-from inspect_ai_service.schemas import RunCreateRequest, RunSpec
+from inspect_ai_service.schemas import RunArtifactRecord, RunCreateRequest, RunRecord, RunSpec
 from inspect_ai_service.settings import ServiceSettings, load_settings
 from inspect_ai_service.worker import ControlPlaneWorker, ControlPlaneWorkerConfig
 
@@ -25,6 +25,10 @@ INSPECT_SERVICE_DATABASE_URL_ENV = "INSPECT_SERVICE_DATABASE_URL"
 INSPECT_SERVICE_WORK_ROOT_ENV = "INSPECT_SERVICE_WORK_ROOT"
 INSPECT_SERVICE_WORKER_COUNT_ENV = "INSPECT_SERVICE_WORKER_COUNT"
 INSPECT_SERVICE_WORKER_NAME_PREFIX_ENV = "INSPECT_SERVICE_WORKER_NAME_PREFIX"
+INSPECT_RUN_OWNER_ENV = "INSPECT_RUN_OWNER"
+INSPECT_RUN_SUBMITTED_BY_ENV = "INSPECT_RUN_SUBMITTED_BY"
+INSPECT_RUN_CREATED_FROM_ENV = "INSPECT_RUN_CREATED_FROM"
+INSPECT_RUN_TAGS_ENV = "INSPECT_RUN_TAGS"
 
 
 def _resolve_api_bind(
@@ -57,6 +61,42 @@ def _resolve_worker_names(
 
     prefix = name_prefix or "worker"
     return [f"{prefix}-{index}" for index in range(1, count + 1)]
+
+
+def _parse_comma_separated(value: str | None) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()] if value else []
+
+
+def _artifact_file_path(artifact: RunArtifactRecord) -> Path | None:
+    parsed = urlparse(artifact.uri)
+    if parsed.scheme != "file":
+        return None
+    return Path(unquote(parsed.path))
+
+
+def _artifact_paths(run: RunRecord, kind: str) -> list[Path]:
+    paths: list[Path] = []
+    for artifact in run.artifacts:
+        if artifact.kind != kind:
+            continue
+        path = _artifact_file_path(artifact)
+        if path is not None:
+            paths.append(path)
+    return paths
+
+
+def _latest_artifact_path(run: RunRecord, kind: str) -> Path | None:
+    paths = [path for path in _artifact_paths(run, kind) if path.exists()]
+    if not paths:
+        return None
+    return max(paths, key=lambda path: path.stat().st_mtime)
+
+
+def _read_last_lines(path: Path, lines: int) -> str:
+    content = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if lines <= 0:
+        return ""
+    return "\n".join(content[-lines:])
 
 
 def _run_worker(
@@ -170,6 +210,34 @@ def api_command(host: str, port: int, database_url: str | None) -> None:
     show_envvar=True,
     help="Project for the submitted run.",
 )
+@click.option(
+    "--owner",
+    type=str,
+    envvar=INSPECT_RUN_OWNER_ENV,
+    show_envvar=True,
+    help="Owner associated with the run.",
+)
+@click.option(
+    "--submitted-by",
+    type=str,
+    envvar=INSPECT_RUN_SUBMITTED_BY_ENV,
+    show_envvar=True,
+    help="Principal that submitted the run.",
+)
+@click.option(
+    "--created-from",
+    type=str,
+    envvar=INSPECT_RUN_CREATED_FROM_ENV,
+    show_envvar=True,
+    help="Origin of the run, e.g. cli, api, automation.",
+)
+@click.option(
+    "--tags",
+    type=str,
+    envvar=INSPECT_RUN_TAGS_ENV,
+    show_envvar=True,
+    help="Comma-separated run tags.",
+)
 @click.option("--display-name", type=str, help="Optional display name for the run.")
 @click.option("--queue", "queue_name", default="default", help="Queue name.")
 @click.option("--priority", default=0, type=int, help="Queue priority.")
@@ -178,6 +246,10 @@ def api_command(host: str, port: int, database_url: str | None) -> None:
 def submit_command(
     spec_file: str,
     project: str,
+    owner: str | None,
+    submitted_by: str | None,
+    created_from: str | None,
+    tags: str | None,
     display_name: str | None,
     queue_name: str,
     priority: int,
@@ -191,6 +263,10 @@ def submit_command(
     else:
         request = RunCreateRequest(
             project=project,
+            owner=owner,
+            submitted_by=submitted_by,
+            created_from=created_from,
+            tags=_parse_comma_separated(tags),
             display_name=display_name,
             queue_name=queue_name,
             priority=priority,
@@ -237,7 +313,18 @@ def list_command(
         return
 
     for run in runs:
-        print(f"{run.id}\t{run.status}\t{run.project}\t{run.display_name or '-'}")
+        print(
+            "\t".join(
+                [
+                    run.id,
+                    run.status,
+                    run.project,
+                    run.owner or "-",
+                    ",".join(run.tags) if run.tags else "-",
+                    run.display_name or "-",
+                ]
+            )
+        )
 
 
 @run_command.command("show")
@@ -258,6 +345,10 @@ def show_command(
         print(f"id: {run.id}")
         print(f"status: {run.status}")
         print(f"project: {run.project}")
+        print(f"owner: {run.owner or '-'}")
+        print(f"submitted_by: {run.submitted_by or '-'}")
+        print(f"created_from: {run.created_from or '-'}")
+        print(f"tags: {', '.join(run.tags) if run.tags else '-'}")
         print(f"queue: {run.queue_name}")
         print(f"priority: {run.priority}")
         print(f"display_name: {run.display_name or '-'}")
@@ -272,6 +363,142 @@ def cancel_command(run_id: str, token: str | None, server: str) -> None:
     with service_client(server, token=token) as client:
         run = client.cancel_run(run_id)
     print(f"{run.id}\t{run.status}")
+
+
+@run_command.command("logs")
+@click.argument("run_id")
+@click.option(
+    "--stream",
+    "stream_name",
+    type=click.Choice(["all", "stdout", "stderr"], case_sensitive=False),
+    default="all",
+    show_default=True,
+    help="Which worker stream to print.",
+)
+@_token_option()
+@_server_option(required=True)
+def logs_command(
+    run_id: str,
+    stream_name: str,
+    token: str | None,
+    server: str,
+) -> None:
+    """Print persisted worker logs for a remote run."""
+    with service_client(server, token=token) as client:
+        run = client.get_run(run_id)
+
+    kinds = (
+        ["worker.stdout", "worker.stderr"]
+        if stream_name == "all"
+        else [f"worker.{stream_name}"]
+    )
+
+    found = False
+    for kind in kinds:
+        paths = _artifact_paths(run, kind)
+        if not paths:
+            continue
+        found = True
+        for path in paths:
+            click.echo(f"==> {kind} {path} <==")
+            if path.exists():
+                click.echo(path.read_text(encoding="utf-8", errors="replace"), nl=False)
+            else:
+                click.echo("(missing local file)")
+            click.echo()
+
+    if not found:
+        click.echo("No local worker logs found for this run.")
+
+
+@run_command.command("tail")
+@click.argument("run_id")
+@click.option(
+    "--stream",
+    "stream_name",
+    type=click.Choice(["stdout", "stderr"], case_sensitive=False),
+    default="stdout",
+    show_default=True,
+    help="Which worker stream to follow.",
+)
+@click.option(
+    "--lines",
+    default=40,
+    show_default=True,
+    type=int,
+    help="Number of trailing lines to print before following.",
+)
+@click.option(
+    "--follow/--no-follow",
+    default=True,
+    show_default=True,
+    help="Continue streaming until the run finishes.",
+)
+@click.option(
+    "--poll-interval",
+    default=1.0,
+    show_default=True,
+    type=float,
+    help="Polling interval in seconds while waiting for updates.",
+)
+@_token_option()
+@_server_option(required=True)
+def tail_command(
+    run_id: str,
+    stream_name: str,
+    lines: int,
+    follow: bool,
+    poll_interval: float,
+    token: str | None,
+    server: str,
+) -> None:
+    """Tail worker logs for a remote run."""
+    artifact_kind = f"worker.{stream_name}"
+    terminal_statuses = {"succeeded", "failed", "cancelled"}
+
+    with service_client(server, token=token) as client:
+        run = client.get_run(run_id)
+        path = _latest_artifact_path(run, artifact_kind)
+
+        while path is None and run.status not in terminal_statuses:
+            time.sleep(poll_interval)
+            run = client.get_run(run_id)
+            path = _latest_artifact_path(run, artifact_kind)
+
+        if path is None:
+            raise click.ClickException(
+                f"No local {stream_name} log is available for run {run_id}."
+            )
+
+        click.echo(f"==> {artifact_kind} {path} <==")
+        if path.exists():
+            initial = _read_last_lines(path, lines)
+            if initial:
+                click.echo(initial, nl=not initial.endswith("\n"))
+
+        if not follow:
+            return
+
+        last_size = path.stat().st_size if path.exists() else 0
+        idle_terminal_polls = 0
+        while True:
+            if path.exists():
+                current_size = path.stat().st_size
+                if current_size > last_size:
+                    with path.open("r", encoding="utf-8", errors="replace") as handle:
+                        handle.seek(last_size)
+                        chunk = handle.read()
+                    if chunk:
+                        click.echo(chunk, nl=not chunk.endswith("\n"))
+                    last_size = current_size
+                    idle_terminal_polls = 0
+
+            run = client.get_run(run_id)
+            if run.status in terminal_statuses:
+                idle_terminal_polls += 1
+                if idle_terminal_polls >= 2:
+                    return
+            time.sleep(poll_interval)
 
 
 @run_command.command("worker")

@@ -93,6 +93,10 @@ class InMemoryRunRepository:
             priority=request.priority,
             status="queued",
             display_name=request.display_name,
+            owner=request.owner,
+            submitted_by=request.submitted_by,
+            created_from=request.created_from,
+            tags=list(request.tags),
             created_at=now,
             updated_at=now,
             spec=request.spec,
@@ -313,6 +317,10 @@ class PostgresRunRepository:
             priority=request.priority,
             status="queued",
             display_name=request.display_name,
+            owner=request.owner,
+            submitted_by=request.submitted_by,
+            created_from=request.created_from,
+            tags=list(request.tags),
             created_at=utcnow(),
             updated_at=utcnow(),
             spec=request.spec,
@@ -323,10 +331,12 @@ class PostgresRunRepository:
                     """
                     INSERT INTO runs (
                         id, project, queue_name, priority, status,
-                        display_name, created_at, updated_at, spec_json
+                        display_name, owner, submitted_by, created_from, tags_json,
+                        created_at, updated_at, spec_json
                     ) VALUES (
                         %(id)s, %(project)s, %(queue_name)s, %(priority)s, %(status)s,
-                        %(display_name)s, %(created_at)s, %(updated_at)s, %(spec_json)s
+                        %(display_name)s, %(owner)s, %(submitted_by)s, %(created_from)s,
+                        %(tags_json)s, %(created_at)s, %(updated_at)s, %(spec_json)s
                     )
                     """,
                     {
@@ -336,6 +346,10 @@ class PostgresRunRepository:
                         "priority": run.priority,
                         "status": run.status,
                         "display_name": run.display_name,
+                        "owner": run.owner,
+                        "submitted_by": run.submitted_by,
+                        "created_from": run.created_from,
+                        "tags_json": json.dumps(run.tags),
                         "created_at": run.created_at,
                         "updated_at": run.updated_at,
                         "spec_json": run.spec.model_dump_json(),
@@ -812,6 +826,10 @@ class PostgresRunRepository:
             priority=row["priority"],
             status=row["status"],
             display_name=row["display_name"],
+            owner=row.get("owner"),
+            submitted_by=row.get("submitted_by"),
+            created_from=row.get("created_from"),
+            tags=json.loads(row["tags_json"]) if row.get("tags_json") else [],
             created_at=row["created_at"],
             updated_at=row["updated_at"],
             spec=self._parse_spec(row["spec_json"]),

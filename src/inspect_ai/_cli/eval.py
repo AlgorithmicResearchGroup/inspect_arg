@@ -205,6 +205,24 @@ def eval_options(func: Callable[..., Any]) -> Callable[..., click.Context]:
         help="Project name used when submitting to a remote control plane.",
     )
     @click.option(
+        "--owner",
+        type=str,
+        envvar="INSPECT_RUN_OWNER",
+        help="Owner associated with a remote run.",
+    )
+    @click.option(
+        "--submitted-by",
+        type=str,
+        envvar="INSPECT_RUN_SUBMITTED_BY",
+        help="Principal that submitted a remote run.",
+    )
+    @click.option(
+        "--created-from",
+        type=str,
+        envvar="INSPECT_RUN_CREATED_FROM",
+        help="Origin label for a remote run.",
+    )
+    @click.option(
         "--server-token",
         type=str,
         envvar=INSPECT_SERVER_TOKEN_ENV,
@@ -687,6 +705,9 @@ def eval_command(
     metadata: tuple[str, ...] | None,
     server: str | None,
     project: str,
+    owner: str | None,
+    submitted_by: str | None,
+    created_from: str | None,
     server_token: str | None,
     trace: bool | None,
     approval: str | None,
@@ -787,6 +808,9 @@ def eval_command(
         metadata=metadata,
         server=server,
         project=project,
+        owner=owner,
+        submitted_by=submitted_by,
+        created_from=created_from,
         server_token=server_token,
         trace=trace,
         approval=approval,
@@ -912,6 +936,9 @@ def eval_set_command(
     metadata: tuple[str, ...] | None,
     server: str | None,
     project: str,
+    owner: str | None,
+    submitted_by: str | None,
+    created_from: str | None,
     server_token: str | None,
     sandbox: str | None,
     no_sandbox_cleanup: bool | None,
@@ -1018,6 +1045,9 @@ def eval_set_command(
         metadata=metadata,
         server=server,
         project=project,
+        owner=owner,
+        submitted_by=submitted_by,
+        created_from=created_from,
         server_token=server_token,
         trace=trace,
         approval=approval,
@@ -1091,6 +1121,9 @@ def eval_exec(
     metadata: tuple[str, ...] | None,
     server: str | None,
     project: str,
+    owner: str | None,
+    submitted_by: str | None,
+    created_from: str | None,
     server_token: str | None,
     trace: bool | None,
     approval: str | None,
@@ -1253,6 +1286,9 @@ def eval_exec(
             server=server,
             server_token=server_token,
             project=project,
+            owner=owner,
+            submitted_by=submitted_by,
+            created_from=created_from,
             tasks=tasks,
             model=model,
             model_base_url=model_base_url,
@@ -1338,6 +1374,9 @@ def submit_remote_run(
     server: str,
     server_token: str | None,
     project: str,
+    owner: str | None,
+    submitted_by: str | None,
+    created_from: str | None,
     tasks: tuple[str, ...] | None,
     model: str | None,
     model_base_url: str | None,
@@ -1477,6 +1516,11 @@ def submit_remote_run(
     )
     request = RunCreateRequest(
         project=project,
+        owner=owner,
+        submitted_by=submitted_by,
+        created_from=created_from
+        or ("inspect eval-set" if is_eval_set else "inspect eval"),
+        tags=tags or [],
         display_name=remote_display_name(
             tasks, "eval_set" if is_eval_set else "eval"
         ),

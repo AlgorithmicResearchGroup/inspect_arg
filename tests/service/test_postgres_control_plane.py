@@ -216,6 +216,33 @@ def test_postgres_control_plane_runs_real_eval(
     assert list(log_dir.rglob("*.eval"))
 
 
+def test_postgres_control_plane_persists_run_metadata(service_base_url: str) -> None:
+    """Persist top-level run metadata through the service API."""
+    spec = RunSpec(
+        tasks=[f"{TASK_FILE.as_posix()}@minimal_task"],
+        model="mockllm/model",
+    )
+
+    with InspectServiceClient(service_base_url) as client:
+        run = client.create_run(
+            RunCreateRequest(
+                project="metadata-project",
+                display_name="metadata task",
+                owner="alice",
+                submitted_by="alice@example.com",
+                created_from="integration-test",
+                tags=["nightly", "smoke"],
+                spec=spec,
+            )
+        ).run
+        hydrated = client.get_run(run.id)
+
+    assert hydrated.owner == "alice"
+    assert hydrated.submitted_by == "alice@example.com"
+    assert hydrated.created_from == "integration-test"
+    assert hydrated.tags == ["nightly", "smoke"]
+
+
 def test_postgres_repository_reaps_stale_worker_attempts(
     postgres_database_url: str,
 ) -> None:

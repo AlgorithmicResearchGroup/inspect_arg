@@ -120,6 +120,8 @@ OPENAI_API_KEY=...
 INSPECT_EVAL_MODEL=openai/gpt-4o
 INSPECT_SERVER_URL=http://127.0.0.1:8010
 INSPECT_SERVER_PROJECT=demo
+INSPECT_RUN_OWNER=research
+INSPECT_RUN_SUBMITTED_BY=arg-local
 
 INSPECT_LOG_DIR=./.inspect-logs
 INSPECT_SERVICE_DATABASE_URL=postgresql:///inspect_service_dev
@@ -161,11 +163,20 @@ inspect eval examples/hello_world.py@hello_world
 inspect eval examples/theory_of_mind.py@theory_of_mind
 ```
 
+Optional run metadata:
+
+- `INSPECT_RUN_OWNER` sets the top-level run owner.
+- `INSPECT_RUN_SUBMITTED_BY` sets who submitted the run.
+- `--created-from` overrides the origin label for a run.
+- `--tags` are stored both in the eval spec and at the top-level run record for inspection.
+
 Inspect the queue from the CLI:
 
 ```bash
 inspect run list
 inspect run show <run-id>
+inspect run logs <run-id>
+inspect run tail <run-id>
 inspect run cancel <run-id>
 ```
 

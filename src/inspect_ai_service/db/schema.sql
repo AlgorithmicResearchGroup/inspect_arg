@@ -5,10 +5,19 @@ CREATE TABLE IF NOT EXISTS runs (
     priority INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL,
     display_name TEXT,
+    owner TEXT,
+    submitted_by TEXT,
+    created_from TEXT,
+    tags_json TEXT NOT NULL DEFAULT '[]',
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
     spec_json TEXT NOT NULL
 );
+
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS owner TEXT;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS submitted_by TEXT;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS created_from TEXT;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS tags_json TEXT NOT NULL DEFAULT '[]';
 
 CREATE INDEX IF NOT EXISTS runs_queue_idx ON runs (status, queue_name, priority DESC, created_at ASC);
 CREATE INDEX IF NOT EXISTS runs_project_idx ON runs (project, created_at DESC);
