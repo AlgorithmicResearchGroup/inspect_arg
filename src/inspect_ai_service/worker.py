@@ -39,8 +39,38 @@ class SubprocessWorker:
 
     def __init__(self, adapter: InspectRunAdapter | None = None) -> None:
         self.adapter = adapter or InspectRunAdapter()
-        self._project_root = Path(__file__).resolve().parents[2]
-        self._src_root = self._project_root / "src"
+        self._project_root = self._resolve_project_root()
+        src_root = self._project_root / "src"
+        self._src_root = src_root if src_root.exists() else None
+
+    @staticmethod
+    def _is_project_root(path: Path) -> bool:
+        return (path / "pyproject.toml").exists() or (path / "examples").exists()
+
+    @classmethod
+    def _resolve_project_root(cls) -> Path:
+        configured_root = os.getenv("INSPECT_SERVICE_PROJECT_ROOT")
+        candidates: list[Path] = []
+        if configured_root:
+            candidates.append(Path(configured_root).expanduser())
+        candidates.extend(
+            [
+                Path.cwd(),
+                Path("/app"),
+                *Path(__file__).resolve().parents,
+            ]
+        )
+
+        seen: set[Path] = set()
+        for candidate in candidates:
+            resolved = candidate.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            if cls._is_project_root(resolved):
+                return resolved
+
+        return Path.cwd().resolve()
 
     def execute_run(
         self,
@@ -56,10 +86,11 @@ class SubprocessWorker:
         pythonpath_entries = [
             entry for entry in env.get("PYTHONPATH", "").split(os.pathsep) if entry
         ]
-        src_root = self._src_root.as_posix()
-        if src_root not in pythonpath_entries:
-            pythonpath_entries.insert(0, src_root)
-        env["PYTHONPATH"] = os.pathsep.join(pythonpath_entries)
+        if self._src_root is not None:
+            src_root = self._src_root.as_posix()
+            if src_root not in pythonpath_entries:
+                pythonpath_entries.insert(0, src_root)
+            env["PYTHONPATH"] = os.pathsep.join(pythonpath_entries)
         process = subprocess.Popen(
             self.adapter.build_command(prepared),
             stdout=subprocess.PIPE,

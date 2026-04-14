@@ -25,6 +25,7 @@ services:
       INSPECT_SERVICE_DATABASE_URL: postgresql://inspect:inspect@postgres:5432/inspect_service_dev
       INSPECT_LOG_DIR: /app/.inspect-logs
       INSPECT_SERVICE_WORK_ROOT: /app/.inspect-service
+      INSPECT_SERVICE_PROJECT_ROOT: /app
     command: ["inspect", "run", "api", "--host", "0.0.0.0", "--port", "8010"]
     depends_on:
       postgres:
@@ -50,6 +51,7 @@ services:
       INSPECT_SERVICE_DATABASE_URL: postgresql://inspect:inspect@postgres:5432/inspect_service_dev
       INSPECT_LOG_DIR: /app/.inspect-logs
       INSPECT_SERVICE_WORK_ROOT: /app/.inspect-service
+      INSPECT_SERVICE_PROJECT_ROOT: /app
     command: ["inspect", "run", "worker"]
     depends_on:
       api:

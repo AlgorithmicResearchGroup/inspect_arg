@@ -26,6 +26,7 @@ from inspect_ai_service import (
 from inspect_ai_service.db.repository import PostgresRunRepository, utcnow
 from inspect_ai_service.schemas import UpdateAttemptRequest
 from inspect_ai_service.worker import ControlPlaneWorker, ControlPlaneWorkerConfig
+from inspect_ai_service.worker import SubprocessWorker
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_ROOT = REPO_ROOT / "src"
@@ -214,6 +215,22 @@ def test_postgres_control_plane_runs_real_eval(
     log_dir = file_uri_path(run.attempts[0].log_uri)
     assert log_dir.exists()
     assert list(log_dir.rglob("*.eval"))
+
+
+def test_subprocess_worker_resolves_project_root_from_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Allow installed/container workers to override the project root explicitly."""
+    project_root = tmp_path / "project"
+    (project_root / "src").mkdir(parents=True)
+    (project_root / "examples").mkdir()
+    (project_root / "pyproject.toml").write_text("[project]\nname='test'\n")
+
+    monkeypatch.setenv("INSPECT_SERVICE_PROJECT_ROOT", project_root.as_posix())
+    worker = SubprocessWorker()
+
+    assert worker._project_root == project_root.resolve()
+    assert worker._src_root == (project_root / "src").resolve()
 
 
 def test_postgres_control_plane_persists_run_metadata(service_base_url: str) -> None:
