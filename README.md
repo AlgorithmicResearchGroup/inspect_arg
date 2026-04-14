@@ -1,10 +1,17 @@
-[<img width="295" src="https://inspect.aisi.org.uk/images/aisi-logo.svg" />](https://aisi.gov.uk/)
+# Inspect ARG
 
-Inspect is a framework for large language model evaluations created by the [UK AI Security Institute](https://aisi.gov.uk/).
+This is the ARG-maintained fork of Inspect, available at <https://github.com/AlgorithmicResearchGroup/inspect_arg>.
 
-It provides the core runtime for authoring and running evals, including prompt engineering, tool use, multi-turn dialog, and model-graded evaluations. This repo now also includes a lightweight Postgres-backed control plane for submitting runs remotely and executing them with one or more workers, while still using the normal `inspect eval` and `inspect view` workflow.
+Inspect ARG keeps the core Inspect eval runtime and CLI workflow, but adds a lightweight Postgres-backed control plane for queued remote execution with workers. The goal of this fork is to make Inspect usable as a multi-run, worker-backed evaluation service while preserving compatibility with upstream Inspect as much as possible.
 
-To get started with Inspect itself, see the documentation at <https://inspect.aisi.org.uk/>.
+If you are looking for the original project, see upstream Inspect from the [UK AI Security Institute](https://github.com/UKGovernmentBEIS/inspect_ai) and the official documentation at <https://inspect.aisi.org.uk/>.
+
+## How This Fork Differs
+
+- Upstream Inspect is primarily a local eval runner with log viewing.
+- Inspect ARG adds `inspect run api` and `inspect run worker` for Postgres-backed queued execution.
+- Inspect ARG keeps `inspect eval` and `inspect view` as the main human interface rather than introducing a separate frontend.
+- The orchestration layer is intentionally kept outside the core eval internals where possible so the fork can track upstream more easily.
 
 Inspect also includes a collection of over 100 pre-built evaluations ready to run on any model at [Inspect Evals](https://ukgovernmentbeis.github.io/inspect_evals/).
 
@@ -13,8 +20,8 @@ Inspect also includes a collection of over 100 pre-built evaluations ready to ru
 For normal development:
 
 ```bash
-git clone https://github.com/UKGovernmentBEIS/inspect_ai.git
-cd inspect_ai
+git clone https://github.com/AlgorithmicResearchGroup/inspect_arg.git
+cd inspect_arg
 pip install -e ".[dev]"
 ```
 
